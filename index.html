@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fixup — Premium Video Editing Agency</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ================= MAIN WEBSITE ================= -->
+  <div id="siteView">
+
+    <!-- Navbar -->
+    <nav>
+      <div class="logo">🎬 Fixup</div>
+      <ul class="nav-links">
+        <li><a href="#services">Services</a></li>
+        <li><a href="#trusted">Trusted By</a></li>
+        <li><a href="#contact">Contact</a></li>
+        <li class="admin-btn-wrap"><a href="#" id="openAdmin">Admin</a></li>
+      </ul>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-content">
+        <div class="hero-badge">✨ Trusted by creators & brands</div>
+        <h1>We Turn Your <span>Moments</span> Into Stunning Visuals</h1>
+        <p class="hero-bio">
+          We turn your moments into stunning visuals with professional video editing — perfect for
+          Facebook, YouTube, and all social platforms. Clean cuts, cinematic effects, and creative
+          storytelling that make your content stand out.
+        </p>
+        <div class="hero-buttons">
+          <a href="https://www.facebook.com/Fixup.promo" target="_blank" rel="noopener" class="btn btn-primary">
+            📘 Visit Facebook
+          </a>
+          <a href="#contact" class="btn btn-outline">Get a Quote</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><h3>500+</h3><p>Videos Edited</p></div>
+          <div class="stat"><h3>100+</h3><p>Happy Clients</p></div>
+          <div class="stat"><h3>4.9★</h3><p>Rating</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services -->
+    <section id="services">
+      <div class="section-header">
+        <h2>What We Do</h2>
+        <p>Professional editing for every platform and every format</p>
+      </div>
+      <div class="services-grid">
+        <div class="service-card">
+          <div class="service-icon">🎞️</div>
+          <h3>Reels & Shorts</h3>
+          <p>Viral-ready edits for Instagram Reels, TikTok, and YouTube Shorts with perfect hooks and pacing.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🎥</div>
+          <h3>YouTube Editing</h3>
+          <p>Full-length video editing with motion graphics, sound design, and cinematic color grading.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">🎨</div>
+          <h3>Color Grading</h3>
+          <p>Cinematic color correction to elevate your brand's visual identity to the next level.</p>
+        </div>
+        <div class="service-card">
+          <div class="service-icon">📱</div>
+          <h3>Social Media Ads</h3>
+          <p>High-converting ad creatives for Facebook, Instagram, and YouTube campaigns.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trusted By (Dynamic from Firebase) -->
+    <section id="trusted">
+      <div class="section-header">
+        <h2>Trusted By</h2>
+        <p>Brands and creators who trust Fixup with their content</p>
+      </div>
+      <div class="brands-grid" id="brandsGrid">
+        <div class="loading">Loading brands...</div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="contact-section">
+      <h2>Ready to Create Something Amazing?</h2>
+      <p>Let's bring your vision to life — reach out on Facebook</p>
+      <a href="https://www.facebook.com/Fixup.promo" target="_blank" rel="noopener" class="btn btn-primary">
+        📩 Message Us on Facebook
+      </a>
+    </section>
+
+    <footer>
+      <p>© 2025 Fixup — Premium Video Editing Agency. All rights reserved. 💙</p>
+    </footer>
+  </div>
+
+  <!-- ================= ADMIN LOGIN ================= -->
+  <div id="loginView" class="hidden">
+    <div class="login-container">
+      <button class="back-btn" id="backToSite">← Back to site</button>
+      <h2>🔐 Admin Login</h2>
+      <p>Only authorised & verified emails can sign in</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="your@email.com" required>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+      <p class="login-note">
+        Verification required — check your inbox after signing up.
+      </p>
+    </div>
+  </div>
+
+  <!-- ================= ADMIN DASHBOARD ================= -->
+  <div id="adminView" class="hidden">
+    <nav class="admin-nav">
+      <div class="logo">🎬 Fixup Admin</div>
+      <div class="admin-nav-actions">
+        <span id="adminEmail" class="admin-email"></span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
+      </div>
+    </nav>
+
+    <div class="admin-container">
+      <div class="admin-header">
+        <h1>Manage Trusted Brands</h1>
+      </div>
+
+      <div class="admin-grid">
+        <!-- Add Brand -->
+        <div class="admin-card">
+          <h3>➕ Add New Brand</h3>
+          <form id="brandForm">
+            <div class="form-group">
+              <label>Brand Name *</label>
+              <input type="text" id="brandName" required placeholder="e.g., Nike">
+            </div>
+            <div class="form-group">
+              <label>Category / Tagline</label>
+              <input type="text" id="brandTag" placeholder="e.g., Sports Brand">
+            </div>
+            <div class="form-group">
+              <label>Logo URL (optional)</label>
+              <input type="url" id="brandLogo" placeholder="https://example.com/logo.png">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add Brand</button>
+          </form>
+        </div>
+
+        <!-- Brand List -->
+        <div class="admin-card">
+          <h3>🏢 All Brands</h3>
+          <div class="item-list" id="brandList">
+            <div class="empty-state">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
