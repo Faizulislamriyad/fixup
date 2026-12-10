@@ -5,41 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Fixup — Premium Video Editing Agency</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <div id="siteView">
-
-    <!-- Navbar -->
     <nav>
-      <div class="logo">🎬 Fixup</div>
+      <div class="logo"><i class="fa-solid fa-film"></i> Fixup</div>
       <ul class="nav-links">
-        <li><a href="#services">Services</a></li>
-        <li><a href="#team">Team</a></li>
-        <li><a href="#trusted">Trusted By</a></li>
-        <li><a href="#contact">Contact</a></li>
-        <li class="admin-btn-wrap"><a href="#" id="openAdmin">Admin</a></li>
+        <li><a href="#services"><i class="fa-solid fa-wand-magic-sparkles"></i> Services</a></li>
+        <li><a href="#team"><i class="fa-solid fa-users"></i> Team</a></li>
+        <li><a href="#trusted"><i class="fa-solid fa-handshake"></i> Trusted By</a></li>
+        <li><a href="#contact"><i class="fa-solid fa-envelope"></i> Contact</a></li>
+        <li class="admin-btn-wrap"><a href="#" id="openAdmin"><i class="fa-solid fa-lock"></i> Admin</a></li>
       </ul>
     </nav>
 
-    <!-- ============ HERO with COVER IMAGE + 9:16 TEAM CARDS ============ -->
+    <!-- HERO -->
     <section class="hero-cover">
       <div class="hero-cover-bg" style="background-image: url('cover.jpg');"></div>
       <div class="hero-cover-overlay"></div>
-
       <div class="hero-cover-content">
-        <h1 class="hero-brand-title">🎬 Fixup</h1>
-        <p class="hero-brand-sub">Premium Video Editing Agency</p>
-
+        <h1 class="hero-brand-title"><i class="fa-solid fa-film"></i> Fixup</h1>
+        <p class="hero-brand-sub">PREMIUM VIDEO EDITING AGENCY</p>
         <div class="hero-team-cards" id="heroTeamCards">
-          <div class="loading">Loading team...</div>
+          <div class="loading" style="color:white;">Loading team...</div>
         </div>
       </div>
     </section>
 
-    <!-- ============ SERVICES ============ -->
+    <!-- SERVICES -->
     <section id="services">
       <div class="section-header">
         <h2>What We Do</h2>
@@ -47,29 +44,29 @@
       </div>
       <div class="services-grid">
         <div class="service-card">
-          <div class="service-icon">🎞️</div>
+          <div class="service-icon"><i class="fa-solid fa-clapperboard"></i></div>
           <h3>Reels & Shorts</h3>
           <p>Viral-ready edits for Instagram Reels, TikTok, and YouTube Shorts with perfect hooks and pacing.</p>
         </div>
         <div class="service-card">
-          <div class="service-icon">🎥</div>
+          <div class="service-icon"><i class="fa-brands fa-youtube"></i></div>
           <h3>YouTube Editing</h3>
           <p>Full-length video editing with motion graphics, sound design, and cinematic color grading.</p>
         </div>
         <div class="service-card">
-          <div class="service-icon">🎨</div>
+          <div class="service-icon"><i class="fa-solid fa-palette"></i></div>
           <h3>Color Grading</h3>
           <p>Cinematic color correction to elevate your brand's visual identity to the next level.</p>
         </div>
         <div class="service-card">
-          <div class="service-icon">📱</div>
+          <div class="service-icon"><i class="fa-solid fa-bullhorn"></i></div>
           <h3>Social Media Ads</h3>
           <p>High-converting ad creatives for Facebook, Instagram, and YouTube campaigns.</p>
         </div>
       </div>
     </section>
 
-    <!-- ============ TEAM ============ -->
+    <!-- TEAM -->
     <section id="team">
       <div class="section-header">
         <h2>Meet The Team</h2>
@@ -80,7 +77,7 @@
       </div>
     </section>
 
-    <!-- ============ TRUSTED BY ============ -->
+    <!-- TRUSTED -->
     <section id="trusted">
       <div class="section-header">
         <h2>Trusted By</h2>
@@ -91,93 +88,123 @@
       </div>
     </section>
 
-    <!-- ============ CONTACT ============ -->
+    <!-- CONTACT -->
     <section id="contact" class="contact-section">
       <h2>Ready to Create Something Amazing?</h2>
       <p>Let's bring your vision to life — reach out on Facebook</p>
       <a href="https://www.facebook.com/Fixup.promo" target="_blank" rel="noopener" class="btn btn-primary">
-        📩 Message Us on Facebook
+        <i class="fa-brands fa-facebook"></i> Message Us on Facebook
       </a>
     </section>
 
     <footer>
-      <p>© 2025 Fixup — Premium Video Editing Agency. All rights reserved. 💙</p>
+      <p>© 2025 Fixup — Premium Video Editing Agency. All rights reserved. <i class="fa-solid fa-heart" style="color:#ef4444;"></i></p>
     </footer>
   </div>
 
-  <!-- ============ ADMIN MODAL OVERLAY ============ -->
+  <!-- ================= ADMIN MODAL ================= -->
   <div id="adminOverlay" class="overlay hidden">
     <div class="modal">
-      <button class="modal-close" id="closeAdmin" title="Close">✕</button>
+      <button class="modal-close" id="closeAdmin" title="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
 
       <!-- LOGIN -->
       <div id="loginView">
         <div class="modal-head">
-          <h2>🔐 Admin Login</h2>
+          <div class="modal-icon-badge"><i class="fa-solid fa-shield-halved"></i></div>
+          <h2>Admin Login</h2>
           <p>Only authorised & verified emails can sign in</p>
         </div>
         <form id="loginForm">
           <div class="form-group">
-            <label>Email</label>
+            <label><i class="fa-solid fa-envelope"></i> Email</label>
             <input type="email" id="loginEmail" placeholder="your@email.com" required>
           </div>
           <div class="form-group">
-            <label>Password</label>
+            <label><i class="fa-solid fa-key"></i> Password</label>
             <input type="password" id="loginPassword" placeholder="••••••••" required>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          <button type="submit" class="btn btn-primary btn-block">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
+          </button>
         </form>
-        <p class="login-note">Verification required — check your inbox after signing up.</p>
+        <p class="login-note">
+          <i class="fa-solid fa-circle-info"></i> Verification required — check your inbox.
+        </p>
       </div>
 
       <!-- DASHBOARD -->
       <div id="dashboardView" class="hidden">
         <div class="modal-head-row">
           <div>
-            <h2>🎬 Admin Dashboard</h2>
+            <h2><i class="fa-solid fa-gauge-high"></i> Admin Dashboard</h2>
             <p class="admin-email" id="adminEmail"></p>
           </div>
-          <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
+          <button id="logoutBtn" class="btn btn-ghost btn-sm">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
         </div>
 
-        <!-- Tabs -->
         <div class="admin-tabs">
-          <button class="tab-btn active" data-tab="tab-team">👥 Team</button>
-          <button class="tab-btn" data-tab="tab-brands">🏢 Brands</button>
+          <button class="tab-btn active" data-tab="tab-team">
+            <i class="fa-solid fa-users"></i> Team
+          </button>
+          <button class="tab-btn" data-tab="tab-brands">
+            <i class="fa-solid fa-building"></i> Brands
+          </button>
         </div>
 
         <!-- TEAM TAB -->
         <div class="tab-pane active" id="tab-team">
           <div class="modal-grid">
             <div class="modal-card">
-              <h3>➕ Add Team Member</h3>
+              <h3><i class="fa-solid fa-user-plus"></i> Add Team Member</h3>
               <form id="teamForm">
                 <div class="form-group">
-                  <label>Name *</label>
+                  <label><i class="fa-solid fa-user"></i> Name *</label>
                   <input type="text" id="memberName" required placeholder="e.g., John Doe">
                 </div>
                 <div class="form-group">
-                  <label>Role *</label>
+                  <label><i class="fa-solid fa-briefcase"></i> Role *</label>
                   <input type="text" id="memberRole" required placeholder="e.g., Video Editor">
                 </div>
+
                 <div class="form-group">
-                  <label>Photo Filename or URL *</label>
-                  <input type="text" id="memberPhoto" required placeholder="e.g., Riyad.jpg">
+                  <label><i class="fa-solid fa-image"></i> Photo *</label>
+                  <div class="upload-area" id="uploadArea">
+                    <input type="file" id="memberPhotoFile" accept="image/*" hidden>
+                    <div class="upload-placeholder" id="uploadPlaceholder">
+                      <i class="fa-solid fa-cloud-arrow-up"></i>
+                      <p>Click to upload photo</p>
+                      <span>JPG or PNG • max 2MB</span>
+                    </div>
+                    <div class="upload-preview hidden" id="uploadPreview">
+                      <img id="previewImg" src="" alt="Preview">
+                      <button type="button" class="upload-remove" id="uploadRemove" title="Remove">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <input type="text" id="memberPhoto" placeholder="or filename / URL: Riyad.jpg" style="margin-top:10px;">
                 </div>
+
                 <div class="form-group">
-                  <label>Facebook URL</label>
+                  <label><i class="fa-brands fa-facebook"></i> Facebook URL</label>
                   <input type="url" id="memberFb" placeholder="https://facebook.com/...">
                 </div>
                 <div class="form-group">
-                  <label>Instagram URL</label>
+                  <label><i class="fa-brands fa-instagram"></i> Instagram URL</label>
                   <input type="url" id="memberIg" placeholder="https://instagram.com/...">
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">Add Member</button>
+                <button type="submit" class="btn btn-primary btn-block">
+                  <i class="fa-solid fa-plus"></i> Add Member
+                </button>
               </form>
             </div>
 
             <div class="modal-card">
-              <h3>👥 All Team Members</h3>
+              <h3><i class="fa-solid fa-users-line"></i> All Team Members</h3>
               <div class="item-list" id="memberList">
                 <div class="empty-state">Loading...</div>
               </div>
@@ -189,26 +216,28 @@
         <div class="tab-pane" id="tab-brands">
           <div class="modal-grid">
             <div class="modal-card">
-              <h3>➕ Add New Brand</h3>
+              <h3><i class="fa-solid fa-plus"></i> Add New Brand</h3>
               <form id="brandForm">
                 <div class="form-group">
-                  <label>Brand Name *</label>
+                  <label><i class="fa-solid fa-tag"></i> Brand Name *</label>
                   <input type="text" id="brandName" required placeholder="e.g., Nike">
                 </div>
                 <div class="form-group">
-                  <label>Category / Tagline</label>
+                  <label><i class="fa-solid fa-layer-group"></i> Category / Tagline</label>
                   <input type="text" id="brandTag" placeholder="e.g., Sports Brand">
                 </div>
                 <div class="form-group">
-                  <label>Logo URL (optional)</label>
+                  <label><i class="fa-solid fa-image"></i> Logo URL</label>
                   <input type="url" id="brandLogo" placeholder="https://example.com/logo.png">
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">Add Brand</button>
+                <button type="submit" class="btn btn-primary btn-block">
+                  <i class="fa-solid fa-plus"></i> Add Brand
+                </button>
               </form>
             </div>
 
             <div class="modal-card">
-              <h3>🏢 All Brands</h3>
+              <h3><i class="fa-solid fa-building-circle-check"></i> All Brands</h3>
               <div class="item-list" id="brandList">
                 <div class="empty-state">Loading...</div>
               </div>

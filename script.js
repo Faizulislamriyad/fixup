@@ -4,11 +4,14 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
   getFirestore, collection, addDoc, deleteDoc, doc,
-  serverTimestamp, query, orderBy, onSnapshot
+  serverTimestamp, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import {
+  getStorage, ref as storageRef, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
 
 // =============================================================
 //  CONFIG
@@ -23,30 +26,41 @@ const firebaseConfig = {
   measurementId: "G-GQ3DNY4JJX"
 };
 
-const app  = initializeApp(firebaseConfig);
-const db   = getFirestore(app);
-const auth = getAuth(app);
+const app     = initializeApp(firebaseConfig);
+const db      = getFirestore(app);
+const auth    = getAuth(app);
+const storage = getStorage(app);
 
 // =============================================================
 //  DOM
 // =============================================================
-const adminOverlay  = document.getElementById("adminOverlay");
-const openAdmin     = document.getElementById("openAdmin");
-const closeAdmin    = document.getElementById("closeAdmin");
-const loginView     = document.getElementById("loginView");
-const dashboardView = document.getElementById("dashboardView");
-const loginForm     = document.getElementById("loginForm");
-const logoutBtn     = document.getElementById("logoutBtn");
-const adminEmailEl  = document.getElementById("adminEmail");
-const teamForm      = document.getElementById("teamForm");
-const brandForm     = document.getElementById("brandForm");
-const teamGrid      = document.getElementById("teamGrid");
-const heroTeamCards = document.getElementById("heroTeamCards");
-const brandsGrid    = document.getElementById("brandsGrid");
-const brandCount    = document.getElementById("brandCount");
-const memberList    = document.getElementById("memberList");
-const brandList     = document.getElementById("brandList");
-const toastEl       = document.getElementById("toast");
+const $ = (id) => document.getElementById(id);
+
+const adminOverlay  = $("adminOverlay");
+const openAdmin     = $("openAdmin");
+const closeAdmin    = $("closeAdmin");
+const loginView     = $("loginView");
+const dashboardView = $("dashboardView");
+const loginForm     = $("loginForm");
+const logoutBtn     = $("logoutBtn");
+const adminEmailEl  = $("adminEmail");
+const teamForm      = $("teamForm");
+const brandForm     = $("brandForm");
+const teamGrid      = $("teamGrid");
+const heroTeamCards = $("heroTeamCards");
+const brandsGrid    = $("brandsGrid");
+const brandCount    = $("brandCount");
+const memberList    = $("memberList");
+const brandList     = $("brandList");
+const toastEl       = $("toast");
+
+// Upload elements
+const uploadArea        = $("uploadArea");
+const uploadPlaceholder = $("uploadPlaceholder");
+const uploadPreview     = $("uploadPreview");
+const previewImg        = $("previewImg");
+const uploadRemove      = $("uploadRemove");
+const photoFileInput    = $("memberPhotoFile");
 
 // =============================================================
 //  TOAST
@@ -60,7 +74,7 @@ function toast(msg, isError = false) {
 }
 
 // =============================================================
-//  MODAL OPEN / CLOSE
+//  MODAL
 // =============================================================
 function openModal() {
   adminOverlay.classList.remove("hidden");
@@ -92,9 +106,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !adminOverlay.classList.contains("hidden")) closeModal();
 });
 
-// =============================================================
-//  TABS
-// =============================================================
+// Tabs
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -110,19 +122,17 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 // =============================================================
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const email    = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
+  const email    = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
 
   try {
     const cred = await signInWithEmailAndPassword(auth, email, password);
-
     if (!cred.user.emailVerified) {
       await signOut(auth);
       toast("Please verify your email first!", true);
       return;
     }
-
-    toast("Welcome back! 👋");
+    toast("Welcome back!");
     loginForm.reset();
   } catch (err) {
     let msg = "Login failed.";
@@ -155,34 +165,125 @@ onAuthStateChanged(auth, (user) => {
 });
 
 // =============================================================
+//  PHOTO UPLOAD STATE
+// =============================================================
+let selectedPhotoFile = null;
+
+photoFileInput.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    toast("Only image files allowed", true);
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    toast("Image must be under 2MB", true);
+    return;
+  }
+
+  selectedPhotoFile = file;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    previewImg.src = ev.target.result;
+    uploadPreview.classList.remove("hidden");
+    uploadPlaceholder.classList.add("hidden");
+  };
+  reader.readAsDataURL(file);
+});
+
+uploadArea.addEventListener("click", (e) => {
+  if (e.target.closest(".upload-remove")) return;
+  if (!uploadPreview.classList.contains("hidden")) return;
+  photoFileInput.click();
+});
+
+uploadRemove.addEventListener("click", (e) => {
+  e.stopPropagation();
+  selectedPhotoFile = null;
+  photoFileInput.value = "";
+  uploadPreview.classList.add("hidden");
+  uploadPlaceholder.classList.remove("hidden");
+});
+
+function resetPhotoUpload() {
+  selectedPhotoFile = null;
+  photoFileInput.value = "";
+  previewImg.src = "";
+  uploadPreview.classList.add("hidden");
+  uploadPlaceholder.classList.remove("hidden");
+}
+
+// =============================================================
+//  UPLOAD IMAGE → STORAGE → RETURN URL
+// =============================================================
+async function uploadImageToStorage(file) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `team/${Date.now()}_${safeName}`;
+  const sRef = storageRef(storage, path);
+  await uploadBytes(sRef, file);
+  return await getDownloadURL(sRef);
+}
+
+// =============================================================
 //  ADD TEAM MEMBER
 // =============================================================
 teamForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+
   if (!auth.currentUser || !auth.currentUser.emailVerified) {
     toast("Please log in first.", true);
     return;
   }
 
-  const name  = document.getElementById("memberName").value.trim();
-  const role  = document.getElementById("memberRole").value.trim();
-  const photo = document.getElementById("memberPhoto").value.trim();
-  const fb    = document.getElementById("memberFb").value.trim();
-  const ig    = document.getElementById("memberIg").value.trim();
+  const name  = $("memberName").value.trim();
+  const role  = $("memberRole").value.trim();
+  const fb    = $("memberFb").value.trim();
+  const ig    = $("memberIg").value.trim();
+  const typedPhoto = $("memberPhoto").value.trim();
 
-  if (!name || !role || !photo) return;
+  if (!name || !role) {
+    toast("Name and role are required.", true);
+    return;
+  }
+
+  // Decide photo source: uploaded file > typed filename/URL
+  let photoUrl = typedPhoto;
+  const submitBtn = teamForm.querySelector('button[type="submit"]');
+  const originalBtnHtml = submitBtn.innerHTML;
 
   try {
+    if (selectedPhotoFile) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
+      photoUrl = await uploadImageToStorage(selectedPhotoFile);
+    }
+
+    if (!photoUrl) {
+      toast("Please upload a photo or enter a filename/URL.", true);
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnHtml;
+      return;
+    }
+
     await addDoc(collection(db, "team"), {
-      name, role, photo, fb, ig,
+      name, role,
+      photo: photoUrl,
+      fb, ig,
       order: Date.now(),
       createdAt: serverTimestamp()
     });
-    toast("Member added ✅");
+
+    toast("Member added successfully!");
     teamForm.reset();
+    resetPhotoUpload();
   } catch (err) {
     console.error(err);
-    toast("Failed to add member.", true);
+    toast("Failed to add member. Check Storage is enabled.", true);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalBtnHtml;
   }
 });
 
@@ -196,9 +297,9 @@ brandForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  const name = document.getElementById("brandName").value.trim();
-  const tag  = document.getElementById("brandTag").value.trim();
-  const logo = document.getElementById("brandLogo").value.trim();
+  const name = $("brandName").value.trim();
+  const tag  = $("brandTag").value.trim();
+  const logo = $("brandLogo").value.trim();
 
   if (!name) return;
 
@@ -207,7 +308,7 @@ brandForm.addEventListener("submit", async (e) => {
       name, tag, logo,
       createdAt: serverTimestamp()
     });
-    toast("Brand added ✅");
+    toast("Brand added successfully!");
     brandForm.reset();
   } catch (err) {
     console.error(err);
@@ -217,13 +318,9 @@ brandForm.addEventListener("submit", async (e) => {
 
 // =============================================================
 //  REALTIME TEAM
-//  (No orderBy → works even without composite index / on empty coll)
 // =============================================================
 function watchTeam() {
-  const teamRef = collection(db, "team");
-
-  onSnapshot(teamRef, (snap) => {
-    // Sort client-side by createdAt/order (newest first → reverse for display)
+  onSnapshot(collection(db, "team"), (snap) => {
     const members = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => {
@@ -232,97 +329,78 @@ function watchTeam() {
         return ta - tb;
       });
 
-    // ---- HERO cards (9:16) ----
     if (members.length === 0) {
-      heroTeamCards.innerHTML = `<div class="loading" style="color:white;">No team members yet.</div>`;
-    } else {
-      heroTeamCards.innerHTML = members.map(m => renderHeroMember(m)).join("");
+      heroTeamCards.innerHTML = `<div class="loading" style="color:white;"><i class="fa-solid fa-users-slash"></i>No team members yet.</div>`;
+      teamGrid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-users-slash"></i>No team members yet.</div>`;
+      memberList.innerHTML = `<div class="empty-state"><i class="fa-solid fa-inbox"></i>No members yet.</div>`;
+      return;
     }
 
-    // ---- Team section ----
-    if (members.length === 0) {
-      teamGrid.innerHTML = `<div class="empty-state">No team members yet.</div>`;
-    } else {
-      teamGrid.innerHTML = members.map(m => renderTeamMember(m)).join("");
-    }
-
-    // ---- Admin list ----
-    if (members.length === 0) {
-      memberList.innerHTML = `<div class="empty-state">No team members yet.</div>`;
-    } else {
-      memberList.innerHTML = members.map(m => `
-        <div class="item-row">
-          <div class="item-row-left">
-            <img class="item-thumb" src="${escapeHtml(m.photo)}" alt=""
-              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2242%22 height=%2242%22><rect width=%2242%22 height=%2242%22 fill=%22%23e2e8f0%22/></svg>'">
-            <div class="item-info">
-              <h4>${escapeHtml(m.name)}</h4>
-              <p>${escapeHtml(m.role)}</p>
-            </div>
+    heroTeamCards.innerHTML = members.map(renderHeroMember).join("");
+    teamGrid.innerHTML = members.map(renderTeamMember).join("");
+    memberList.innerHTML = members.map(m => `
+      <div class="item-row">
+        <div class="item-row-left">
+          <img class="item-thumb" src="${escapeHtml(m.photo)}" alt=""
+            onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2242%22 height=%2242%22><rect width=%2242%22 height=%2242%22 fill=%22%23e2e8f0%22/></svg>'">
+          <div class="item-info">
+            <h4>${escapeHtml(m.name)}</h4>
+            <p>${escapeHtml(m.role)}</p>
           </div>
-          <button class="btn-delete" data-id="${m.id}" data-type="team">Delete</button>
         </div>
-      `).join("");
+        <button class="btn-delete" data-id="${m.id}" data-type="team">
+          <i class="fa-solid fa-trash"></i> Delete
+        </button>
+      </div>
+    `).join("");
 
-      memberList.querySelectorAll(".btn-delete").forEach(btn => {
-        btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
-      });
-    }
+    memberList.querySelectorAll(".btn-delete").forEach(btn => {
+      btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
+    });
   }, (err) => {
     console.error("Team listener error:", err);
-    const msg = `<div class="empty-state">Error loading team. Check Firestore rules.</div>`;
     heroTeamCards.innerHTML = `<div class="loading" style="color:white;">Error loading team.</div>`;
-    teamGrid.innerHTML = msg;
-    memberList.innerHTML = msg;
+    teamGrid.innerHTML = `<div class="empty-state">Error loading team. Check Firestore rules.</div>`;
+    memberList.innerHTML = `<div class="empty-state">Error loading team.</div>`;
   });
 }
 
 // =============================================================
 //  REALTIME BRANDS
-//  (No orderBy → works without composite index / on empty coll)
 // =============================================================
 function watchBrands() {
-  const brandsRef = collection(db, "brands");
-
-  onSnapshot(brandsRef, (snap) => {
+  onSnapshot(collection(db, "brands"), (snap) => {
     const brands = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => {
-        const ta = a.createdAt?.seconds ?? 0;
-        const tb = b.createdAt?.seconds ?? 0;
-        return tb - ta; // newest first
-      });
+      .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
 
-    // ---- Public site grid ----
     if (brands.length === 0) {
-      brandsGrid.innerHTML = `<div class="empty-state">No brands yet — coming soon!</div>`;
+      brandsGrid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-building"></i>No brands yet.</div>`;
       brandCount.textContent = "0";
-    } else {
-      brandCount.textContent = brands.length;
-      brandsGrid.innerHTML = brands.map(b => renderBrandCard(b)).join("");
+      brandList.innerHTML = `<div class="empty-state"><i class="fa-solid fa-inbox"></i>No brands yet.</div>`;
+      return;
     }
 
-    // ---- Admin list ----
-    if (brands.length === 0) {
-      brandList.innerHTML = `<div class="empty-state">No brands yet.</div>`;
-    } else {
-      brandList.innerHTML = brands.map(b => `
-        <div class="item-row">
-          <div class="item-info">
-            <h4>${escapeHtml(b.name || "")}</h4>
-            <p>${escapeHtml(b.tag || "—")}</p>
-          </div>
-          <button class="btn-delete" data-id="${b.id}" data-type="brands">Delete</button>
+    brandCount.textContent = brands.length;
+    brandsGrid.innerHTML = brands.map(renderBrandCard).join("");
+    brandList.innerHTML = brands.map(b => `
+      <div class="item-row">
+        <div class="item-info">
+          <h4>${escapeHtml(b.name || "")}</h4>
+          <p>${escapeHtml(b.tag || "—")}</p>
         </div>
-      `).join("");
+        <button class="btn-delete" data-id="${b.id}" data-type="brands">
+          <i class="fa-solid fa-trash"></i> Delete
+        </button>
+      </div>
+    `).join("");
 
-      brandList.querySelectorAll(".btn-delete").forEach(btn => {
-        btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
-      });
-    }
+    brandList.querySelectorAll(".btn-delete").forEach(btn => {
+      btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
+    });
   }, (err) => {
     console.error("Brands listener error:", err);
-    brandsGrid.innerHTML = `<div class="empty-state">Could not load brands. Check Firestore rules.</div>`;
+    brandsGrid.innerHTML = `<div class="empty-state">Could not load brands.</div>`;
     brandList.innerHTML = `<div class="empty-state">Error loading brands.</div>`;
   });
 }
@@ -333,12 +411,8 @@ function watchBrands() {
 function renderHeroMember(m) {
   const socials = `
     <div class="hero-member-socials">
-      ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
-      </a>` : ""}
-      ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-      </a>` : ""}
+      ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook-f"></i></a>` : ""}
+      ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>` : ""}
     </div>
   `;
 
@@ -358,12 +432,8 @@ function renderHeroMember(m) {
 function renderTeamMember(m) {
   const socials = `
     <div class="team-socials">
-      ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
-      </a>` : ""}
-      ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-      </a>` : ""}
+      ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook-f"></i></a>` : ""}
+      ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>` : ""}
     </div>
   `;
 
@@ -382,7 +452,6 @@ function renderTeamMember(m) {
 
 function renderBrandCard(b) {
   const initials = (b.name || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-
   const logoHtml = b.logo
     ? `<img class="brand-logo" src="${escapeHtml(b.logo)}" alt="${escapeHtml(b.name)}"
          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
@@ -405,7 +474,7 @@ async function deleteItem(type, id) {
   if (!confirm(`Delete this ${type === "team" ? "member" : "brand"}?`)) return;
   try {
     await deleteDoc(doc(db, type, id));
-    toast("Deleted ✅");
+    toast("Deleted successfully!");
   } catch (err) {
     console.error(err);
     toast("Delete failed.", true);
@@ -424,17 +493,12 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-// Smooth scroll — SAFE version (skips bare "#" links like Admin button)
+// Safe smooth scroll
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener("click", (e) => {
     const href = a.getAttribute("href");
-
-    // Skip bare "#" (e.g. Admin button) and empty hrefs
     if (!href || href === "#" || href.length < 2) return;
-
-    // Only handle simple "#id" anchors
     if (!/^#[A-Za-z0-9_-]+$/.test(href)) return;
-
     const target = document.getElementById(href.slice(1));
     if (target) {
       e.preventDefault();
