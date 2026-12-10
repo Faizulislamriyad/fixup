@@ -10,7 +10,6 @@
 </head>
 <body>
 
-  <!-- ================= MAIN WEBSITE ================= -->
   <div id="siteView">
 
     <!-- Navbar -->
@@ -25,31 +24,22 @@
       </ul>
     </nav>
 
-    <!-- Hero -->
-    <section class="hero">
-      <div class="hero-content">
-        <div class="hero-badge">✨ Trusted by creators & brands</div>
-        <h1>We Turn Your <span>Moments</span> Into Stunning Visuals</h1>
-        <p class="hero-bio">
-          We turn your moments into stunning visuals with professional video editing — perfect for
-          Facebook, YouTube, and all social platforms. Clean cuts, cinematic effects, and creative
-          storytelling that make your content stand out.
-        </p>
-        <div class="hero-buttons">
-          <a href="https://www.facebook.com/Fixup.promo" target="_blank" rel="noopener" class="btn btn-primary">
-            📘 Visit Facebook
-          </a>
-          <a href="#contact" class="btn btn-outline">Get a Quote</a>
-        </div>
-        <div class="stats">
-          <div class="stat"><h3>500+</h3><p>Videos Edited</p></div>
-          <div class="stat"><h3>100+</h3><p>Happy Clients</p></div>
-          <div class="stat"><h3>4.9★</h3><p>Rating</p></div>
+    <!-- ============ HERO with COVER IMAGE + 9:16 TEAM CARDS ============ -->
+    <section class="hero-cover">
+      <div class="hero-cover-bg" style="background-image: url('cover.jpg');"></div>
+      <div class="hero-cover-overlay"></div>
+
+      <div class="hero-cover-content">
+        <h1 class="hero-brand-title">🎬 Fixup</h1>
+        <p class="hero-brand-sub">Premium Video Editing Agency</p>
+
+        <div class="hero-team-cards" id="heroTeamCards">
+          <div class="loading">Loading team...</div>
         </div>
       </div>
     </section>
 
-    <!-- Services -->
+    <!-- ============ SERVICES ============ -->
     <section id="services">
       <div class="section-header">
         <h2>What We Do</h2>
@@ -79,78 +69,29 @@
       </div>
     </section>
 
-    <!-- Team -->
+    <!-- ============ TEAM ============ -->
     <section id="team">
       <div class="section-header">
         <h2>Meet The Team</h2>
         <p>The creative minds behind Fixup</p>
       </div>
-      <div class="team-grid">
-        <!-- Member 1 -->
-        <div class="team-card">
-          <div class="team-avatar">
-            <img src="Riyad.jpg" alt="Faizul Islam Riyad">
-          </div>
-          <h3>Faizul Islam Riyad</h3>
-          <p class="team-role">Video Editor & Web Developer</p>
-          <div class="team-socials">
-            <a href="https://www.facebook.com/legend2019.o" target="_blank" rel="noopener" title="Facebook">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
-            </a>
-            <a href="https://www.instagram.com/wv_riyad/?hl=en" target="_blank" rel="noopener" title="Instagram">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-            </a>
-          </div>
-        </div>
-
-        <!-- Member 2 -->
-        <div class="team-card">
-          <div class="team-avatar">
-            <img src="Khairul.JPg" alt="Khairul Islam">
-          </div>
-          <h3>Khairul Islam</h3>
-          <p class="team-role">Video Editor & Voice Artist</p>
-          <div class="team-socials">
-            <a href="https://www.facebook.com/khairul.islam.955435" target="_blank" rel="noopener" title="Facebook">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
-            </a>
-            <a href="https://www.instagram.com/khairulislam2154" target="_blank" rel="noopener" title="Instagram">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-            </a>
-          </div>
-        </div>
-
-        <!-- Member 3 -->
-        <div class="team-card">
-          <div class="team-avatar">
-            <img src="Khaled.jpg" alt="Khaled Mahmud">
-          </div>
-          <h3>Khaled Mahmud</h3>
-          <p class="team-role">Manager</p>
-          <div class="team-socials">
-            <a href="https://www.facebook.com/khaled.mahmud.901430" target="_blank" rel="noopener" title="Facebook">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
-            </a>
-            <a href="https://www.instagram.com/khaled" target="_blank" rel="noopener" title="Instagram">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-            </a>
-          </div>
-        </div>
+      <div class="team-grid" id="teamGrid">
+        <div class="loading">Loading team...</div>
       </div>
     </section>
 
-    <!-- Trusted By (Realtime) -->
+    <!-- ============ TRUSTED BY ============ -->
     <section id="trusted">
       <div class="section-header">
         <h2>Trusted By</h2>
-        <p><span id="brandCount">0</span> brands and creators who trust Fixup with their content</p>
+        <p><span id="brandCount">0</span> brands and creators who trust Fixup</p>
       </div>
       <div class="brands-grid" id="brandsGrid">
         <div class="loading">Loading brands...</div>
       </div>
     </section>
 
-    <!-- Contact -->
+    <!-- ============ CONTACT ============ -->
     <section id="contact" class="contact-section">
       <h2>Ready to Create Something Amazing?</h2>
       <p>Let's bring your vision to life — reach out on Facebook</p>
@@ -164,14 +105,12 @@
     </footer>
   </div>
 
-  <!-- ================= ADMIN MODAL OVERLAY ================= -->
+  <!-- ============ ADMIN MODAL OVERLAY ============ -->
   <div id="adminOverlay" class="overlay hidden">
-    <div class="modal" id="adminModal">
-
-      <!-- Close button -->
+    <div class="modal">
       <button class="modal-close" id="closeAdmin" title="Close">✕</button>
 
-      <!-- LOGIN VIEW -->
+      <!-- LOGIN -->
       <div id="loginView">
         <div class="modal-head">
           <h2>🔐 Admin Login</h2>
@@ -191,42 +130,88 @@
         <p class="login-note">Verification required — check your inbox after signing up.</p>
       </div>
 
-      <!-- DASHBOARD VIEW -->
+      <!-- DASHBOARD -->
       <div id="dashboardView" class="hidden">
         <div class="modal-head-row">
           <div>
-            <h2>🎬 Manage Brands</h2>
+            <h2>🎬 Admin Dashboard</h2>
             <p class="admin-email" id="adminEmail"></p>
           </div>
           <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
         </div>
 
-        <div class="modal-grid">
-          <!-- Add Brand -->
-          <div class="modal-card">
-            <h3>➕ Add New Brand</h3>
-            <form id="brandForm">
-              <div class="form-group">
-                <label>Brand Name *</label>
-                <input type="text" id="brandName" required placeholder="e.g., Nike">
-              </div>
-              <div class="form-group">
-                <label>Category / Tagline</label>
-                <input type="text" id="brandTag" placeholder="e.g., Sports Brand">
-              </div>
-              <div class="form-group">
-                <label>Logo URL (optional)</label>
-                <input type="url" id="brandLogo" placeholder="https://example.com/logo.png">
-              </div>
-              <button type="submit" class="btn btn-primary btn-block">Add Brand</button>
-            </form>
-          </div>
+        <!-- Tabs -->
+        <div class="admin-tabs">
+          <button class="tab-btn active" data-tab="tab-team">👥 Team</button>
+          <button class="tab-btn" data-tab="tab-brands">🏢 Brands</button>
+        </div>
 
-          <!-- Brand List -->
-          <div class="modal-card">
-            <h3>🏢 All Brands</h3>
-            <div class="item-list" id="brandList">
-              <div class="empty-state">Loading...</div>
+        <!-- TEAM TAB -->
+        <div class="tab-pane active" id="tab-team">
+          <div class="modal-grid">
+            <div class="modal-card">
+              <h3>➕ Add Team Member</h3>
+              <form id="teamForm">
+                <div class="form-group">
+                  <label>Name *</label>
+                  <input type="text" id="memberName" required placeholder="e.g., John Doe">
+                </div>
+                <div class="form-group">
+                  <label>Role *</label>
+                  <input type="text" id="memberRole" required placeholder="e.g., Video Editor">
+                </div>
+                <div class="form-group">
+                  <label>Photo Filename or URL *</label>
+                  <input type="text" id="memberPhoto" required placeholder="e.g., Riyad.jpg">
+                </div>
+                <div class="form-group">
+                  <label>Facebook URL</label>
+                  <input type="url" id="memberFb" placeholder="https://facebook.com/...">
+                </div>
+                <div class="form-group">
+                  <label>Instagram URL</label>
+                  <input type="url" id="memberIg" placeholder="https://instagram.com/...">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Add Member</button>
+              </form>
+            </div>
+
+            <div class="modal-card">
+              <h3>👥 All Team Members</h3>
+              <div class="item-list" id="memberList">
+                <div class="empty-state">Loading...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BRANDS TAB -->
+        <div class="tab-pane" id="tab-brands">
+          <div class="modal-grid">
+            <div class="modal-card">
+              <h3>➕ Add New Brand</h3>
+              <form id="brandForm">
+                <div class="form-group">
+                  <label>Brand Name *</label>
+                  <input type="text" id="brandName" required placeholder="e.g., Nike">
+                </div>
+                <div class="form-group">
+                  <label>Category / Tagline</label>
+                  <input type="text" id="brandTag" placeholder="e.g., Sports Brand">
+                </div>
+                <div class="form-group">
+                  <label>Logo URL (optional)</label>
+                  <input type="url" id="brandLogo" placeholder="https://example.com/logo.png">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Add Brand</button>
+              </form>
+            </div>
+
+            <div class="modal-card">
+              <h3>🏢 All Brands</h3>
+              <div class="item-list" id="brandList">
+                <div class="empty-state">Loading...</div>
+              </div>
             </div>
           </div>
         </div>
