@@ -1,10 +1,10 @@
 // =============================================================
-//  FIREBASE SDK IMPORTS (v10 modular)
+//  FIREBASE SDK IMPORTS
 // =============================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc,
-  doc, serverTimestamp, query, orderBy
+  getFirestore, collection, addDoc, deleteDoc, doc,
+  serverTimestamp, query, orderBy, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
@@ -28,20 +28,21 @@ const db   = getFirestore(app);
 const auth = getAuth(app);
 
 // =============================================================
-//  DOM REFERENCES
+//  DOM
 // =============================================================
-const siteView    = document.getElementById("siteView");
-const loginView   = document.getElementById("loginView");
-const adminView   = document.getElementById("adminView");
-const openAdmin   = document.getElementById("openAdmin");
-const backToSite  = document.getElementById("backToSite");
-const loginForm   = document.getElementById("loginForm");
-const logoutBtn   = document.getElementById("logoutBtn");
-const adminEmailEl = document.getElementById("adminEmail");
-const brandForm   = document.getElementById("brandForm");
-const brandList   = document.getElementById("brandList");
-const brandsGrid  = document.getElementById("brandsGrid");
-const toastEl     = document.getElementById("toast");
+const adminOverlay   = document.getElementById("adminOverlay");
+const openAdmin      = document.getElementById("openAdmin");
+const closeAdmin     = document.getElementById("closeAdmin");
+const loginView      = document.getElementById("loginView");
+const dashboardView  = document.getElementById("dashboardView");
+const loginForm      = document.getElementById("loginForm");
+const logoutBtn      = document.getElementById("logoutBtn");
+const adminEmailEl   = document.getElementById("adminEmail");
+const brandForm      = document.getElementById("brandForm");
+const brandList      = document.getElementById("brandList");
+const brandsGrid     = document.getElementById("brandsGrid");
+const brandCount     = document.getElementById("brandCount");
+const toastEl        = document.getElementById("toast");
 
 // =============================================================
 //  TOAST
@@ -55,30 +56,50 @@ function toast(msg, isError = false) {
 }
 
 // =============================================================
-//  VIEW SWITCHING
+//  MODAL OPEN / CLOSE
 // =============================================================
-function showView(view) {
-  siteView.classList.add("hidden");
-  loginView.classList.add("hidden");
-  adminView.classList.add("hidden");
-  view.classList.remove("hidden");
-  window.scrollTo(0, 0);
+function openModal() {
+  adminOverlay.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  switchModalView(!!auth.currentUser);
+}
+
+function closeModal() {
+  adminOverlay.classList.add("hidden");
+  document.body.style.overflow = "";
+}
+
+function switchModalView(isLoggedIn) {
+  if (isLoggedIn) {
+    loginView.classList.add("hidden");
+    dashboardView.classList.remove("hidden");
+  } else {
+    loginView.classList.remove("hidden");
+    dashboardView.classList.add("hidden");
+  }
 }
 
 openAdmin.addEventListener("click", (e) => {
   e.preventDefault();
-  // If already logged in → dashboard, else → login
-  if (auth.currentUser) {
-    showView(adminView);
-  } else {
-    showView(loginView);
+  openModal();
+});
+
+closeAdmin.addEventListener("click", closeModal);
+
+// Close when clicking backdrop
+adminOverlay.addEventListener("click", (e) => {
+  if (e.target === adminOverlay) closeModal();
+});
+
+// Close with ESC
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !adminOverlay.classList.contains("hidden")) {
+    closeModal();
   }
 });
 
-backToSite.addEventListener("click", () => showView(siteView));
-
 // =============================================================
-//  AUTH — only verified emails can login
+//  AUTH
 // =============================================================
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -88,7 +109,6 @@ loginForm.addEventListener("submit", async (e) => {
   try {
     const cred = await signInWithEmailAndPassword(auth, email, password);
 
-    // 🔒 Require email to be verified
     if (!cred.user.emailVerified) {
       await signOut(auth);
       toast("Please verify your email first. Check your inbox!", true);
@@ -105,7 +125,7 @@ loginForm.addEventListener("submit", async (e) => {
     } else if (err.code === "auth/user-not-found") {
       msg = "No account with this email.";
     } else if (err.code === "auth/too-many-requests") {
-      msg = "Too many attempts. Try again later.";
+      msg = "Too many attempts. Try later.";
     } else if (err.code === "auth/invalid-email") {
       msg = "Invalid email format.";
     }
@@ -118,22 +138,13 @@ logoutBtn.addEventListener("click", async () => {
   toast("Logged out.");
 });
 
-// Watch auth state → route automatically
 onAuthStateChanged(auth, (user) => {
   if (user && user.emailVerified) {
     adminEmailEl.textContent = user.email;
-    adminEmailEl.style.display = "inline";
-    // Only switch to admin view if user was on login page
-    if (!loginView.classList.contains("hidden")) {
-      showView(adminView);
-    }
-    loadAdminBrands();
+    switchModalView(true);
   } else {
     adminEmailEl.textContent = "";
-    adminEmailEl.style.display = "none";
-    if (!adminView.classList.contains("hidden")) {
-      showView(loginView);
-    }
+    switchModalView(false);
   }
 });
 
@@ -155,15 +166,12 @@ brandForm.addEventListener("submit", async (e) => {
 
   try {
     await addDoc(collection(db, "brands"), {
-      name,
-      tag,
-      logo,
+      name, tag, logo,
       createdAt: serverTimestamp()
     });
     toast("Brand added ✅");
     brandForm.reset();
-    loadAdminBrands();
-    loadSiteBrands();
+    // No manual reload — realtime listener auto-updates both lists
   } catch (err) {
     console.error(err);
     toast("Failed to add brand.", true);
@@ -171,39 +179,66 @@ brandForm.addEventListener("submit", async (e) => {
 });
 
 // =============================================================
-//  LOAD BRANDS — ADMIN LIST
+//  REALTIME BRANDS  (public site + admin list)
 // =============================================================
-async function loadAdminBrands() {
-  brandList.innerHTML = `<div class="empty-state">Loading...</div>`;
-  try {
-    const q = query(collection(db, "brands"), orderBy("createdAt", "desc"));
-    const snap = await getDocs(q);
+function watchBrands() {
+  const q = query(collection(db, "brands"), orderBy("createdAt", "desc"));
 
+  onSnapshot(q, (snap) => {
+    // ---- Public site grid ----
     if (snap.empty) {
-      brandList.innerHTML = `<div class="empty-state">No brands yet. Add your first one!</div>`;
-      return;
+      brandsGrid.innerHTML = `<div class="empty-state">No brands yet — coming soon!</div>`;
+      brandCount.textContent = "0";
+    } else {
+      brandCount.textContent = snap.size;
+      brandsGrid.innerHTML = snap.docs.map(d => renderBrandCard(d.data())).join("");
     }
 
-    brandList.innerHTML = snap.docs.map(d => {
-      const b = d.data();
-      return `
-        <div class="item-row">
-          <div class="item-info">
-            <h4>${escapeHtml(b.name || "")}</h4>
-            <p>${escapeHtml(b.tag || "—")}</p>
+    // ---- Admin list ----
+    if (snap.empty) {
+      brandList.innerHTML = `<div class="empty-state">No brands yet. Add your first one!</div>`;
+    } else {
+      brandList.innerHTML = snap.docs.map(d => {
+        const b = d.data();
+        return `
+          <div class="item-row">
+            <div class="item-info">
+              <h4>${escapeHtml(b.name || "")}</h4>
+              <p>${escapeHtml(b.tag || "—")}</p>
+            </div>
+            <button class="btn-delete" data-id="${d.id}">Delete</button>
           </div>
-          <button class="btn-delete" data-id="${d.id}">Delete</button>
-        </div>
-      `;
-    }).join("");
+        `;
+      }).join("");
 
-    brandList.querySelectorAll(".btn-delete").forEach(btn => {
-      btn.onclick = () => deleteBrand(btn.dataset.id);
-    });
-  } catch (err) {
+      brandList.querySelectorAll(".btn-delete").forEach(btn => {
+        btn.onclick = () => deleteBrand(btn.dataset.id);
+      });
+    }
+  }, (err) => {
     console.error(err);
-    brandList.innerHTML = `<div class="empty-state">Error loading brands.</div>`;
-  }
+    brandsGrid.innerHTML = `<div class="empty-state">Could not load brands.</div>`;
+    brandList.innerHTML  = `<div class="empty-state">Error loading brands.</div>`;
+  });
+}
+
+function renderBrandCard(b) {
+  const initials = (b.name || "?").trim()
+    .split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+
+  const logoHtml = b.logo
+    ? `<img class="brand-logo" src="${escapeHtml(b.logo)}" alt="${escapeHtml(b.name)}"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+       <div class="brand-logo-placeholder" style="display:none;">${initials}</div>`
+    : `<div class="brand-logo-placeholder">${initials}</div>`;
+
+  return `
+    <div class="brand-card">
+      ${logoHtml}
+      <h4>${escapeHtml(b.name || "")}</h4>
+      ${b.tag ? `<p>${escapeHtml(b.tag)}</p>` : ""}
+    </div>
+  `;
 }
 
 // =============================================================
@@ -214,45 +249,10 @@ async function deleteBrand(id) {
   try {
     await deleteDoc(doc(db, "brands", id));
     toast("Deleted ✅");
-    loadAdminBrands();
-    loadSiteBrands();
+    // realtime listener auto-updates UI
   } catch (err) {
     console.error(err);
     toast("Delete failed.", true);
-  }
-}
-
-// =============================================================
-//  LOAD BRANDS — PUBLIC SITE
-// =============================================================
-async function loadSiteBrands() {
-  try {
-    const q = query(collection(db, "brands"), orderBy("createdAt", "desc"));
-    const snap = await getDocs(q);
-
-    if (snap.empty) {
-      brandsGrid.innerHTML = `<div class="empty-state">No brands yet — coming soon!</div>`;
-      return;
-    }
-
-    brandsGrid.innerHTML = snap.docs.map(d => {
-      const b = d.data();
-      const initials = (b.name || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0,2).toUpperCase();
-      const logoHtml = b.logo
-        ? `<img class="brand-logo" src="${escapeHtml(b.logo)}" alt="${escapeHtml(b.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-           <div class="brand-logo-placeholder" style="display:none;">${initials}</div>`
-        : `<div class="brand-logo-placeholder">${initials}</div>`;
-      return `
-        <div class="brand-card">
-          ${logoHtml}
-          <h4>${escapeHtml(b.name || "")}</h4>
-          ${b.tag ? `<p>${escapeHtml(b.tag)}</p>` : ""}
-        </div>
-      `;
-    }).join("");
-  } catch (err) {
-    console.error(err);
-    brandsGrid.innerHTML = `<div class="empty-state">Could not load brands.</div>`;
   }
 }
 
@@ -268,7 +268,7 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-// Smooth scroll for nav links
+// Smooth scroll
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener("click", e => {
     const target = document.querySelector(a.getAttribute("href"));
@@ -282,4 +282,4 @@ document.querySelectorAll('a[href^="#"]').forEach(a => {
 // =============================================================
 //  INIT
 // =============================================================
-loadSiteBrands();
+watchBrands();
