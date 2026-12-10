@@ -1,5 +1,5 @@
 // =============================================================
-//  FIREBASE IMPORTS
+//  FIREBASE IMPORTS  (No Storage needed — base64 in Firestore)
 // =============================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
@@ -9,9 +9,6 @@ import {
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import {
-  getStorage, ref as storageRef, uploadBytes, getDownloadURL
-} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
 
 // =============================================================
 //  CONFIG
@@ -26,10 +23,9 @@ const firebaseConfig = {
   measurementId: "G-GQ3DNY4JJX"
 };
 
-const app     = initializeApp(firebaseConfig);
-const db      = getFirestore(app);
-const auth    = getAuth(app);
-const storage = getStorage(app);
+const app  = initializeApp(firebaseConfig);
+const db   = getFirestore(app);
+const auth = getAuth(app);
 
 // =============================================================
 //  DOM
@@ -165,11 +161,75 @@ onAuthStateChanged(auth, (user) => {
 });
 
 // =============================================================
+//  🖼️ IMAGE COMPRESSION → BASE64  (Replaces Firebase Storage)
+// =============================================================
+/**
+ * Reads a file, resizes + compresses it via canvas,
+ * returns a base64 data URL that fits within Firestore limits.
+ */
+function compressImageToBase64(file, maxSize = 700, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) {
+      reject(new Error("Not an image"));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        let { width, height } = img;
+
+        // Resize preserving aspect ratio
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Start with chosen quality
+        let dataUrl = canvas.toDataURL("image/jpeg", quality);
+        let tries = 0;
+
+        // If base64 is > 700 KB, compress harder
+        while (dataUrl.length > 700000 && tries < 5) {
+          tries++;
+          const lowerQ = Math.max(0.35, quality - tries * 0.1);
+          dataUrl = canvas.toDataURL("image/jpeg", lowerQ);
+        }
+
+        // Firestore hard limit is 1,048,576 chars — keep safe
+        if (dataUrl.length > 950000) {
+          reject(new Error("Image too large even after compression"));
+          return;
+        }
+
+        resolve(dataUrl);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// =============================================================
 //  PHOTO UPLOAD STATE
 // =============================================================
-let selectedPhotoFile = null;
+let selectedPhotoBase64 = null;
 
-photoFileInput.addEventListener("change", (e) => {
+photoFileInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
 
@@ -177,20 +237,34 @@ photoFileInput.addEventListener("change", (e) => {
     toast("Only image files allowed", true);
     return;
   }
-  if (file.size > 2 * 1024 * 1024) {
-    toast("Image must be under 2MB", true);
+  if (file.size > 8 * 1024 * 1024) {
+    toast("Image must be under 8MB", true);
     return;
   }
 
-  selectedPhotoFile = file;
+  try {
+    const submitBtn = teamForm.querySelector('button[type="submit"]');
+    const original = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Compressing...';
 
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    previewImg.src = ev.target.result;
+    const base64 = await compressImageToBase64(file);
+    selectedPhotoBase64 = base64;
+
+    previewImg.src = base64;
     uploadPreview.classList.remove("hidden");
     uploadPlaceholder.classList.add("hidden");
-  };
-  reader.readAsDataURL(file);
+
+    const sizeKb = Math.round(base64.length / 1024);
+    toast(`Photo ready (${sizeKb} KB)`);
+
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = original;
+  } catch (err) {
+    console.error(err);
+    toast("Could not process image. Try a smaller one.", true);
+    selectedPhotoBase64 = null;
+  }
 });
 
 uploadArea.addEventListener("click", (e) => {
@@ -201,29 +275,19 @@ uploadArea.addEventListener("click", (e) => {
 
 uploadRemove.addEventListener("click", (e) => {
   e.stopPropagation();
-  selectedPhotoFile = null;
+  selectedPhotoBase64 = null;
   photoFileInput.value = "";
+  previewImg.src = "";
   uploadPreview.classList.add("hidden");
   uploadPlaceholder.classList.remove("hidden");
 });
 
 function resetPhotoUpload() {
-  selectedPhotoFile = null;
+  selectedPhotoBase64 = null;
   photoFileInput.value = "";
   previewImg.src = "";
   uploadPreview.classList.add("hidden");
   uploadPlaceholder.classList.remove("hidden");
-}
-
-// =============================================================
-//  UPLOAD IMAGE → STORAGE → RETURN URL
-// =============================================================
-async function uploadImageToStorage(file) {
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `team/${Date.now()}_${safeName}`;
-  const sRef = storageRef(storage, path);
-  await uploadBytes(sRef, file);
-  return await getDownloadURL(sRef);
 }
 
 // =============================================================
@@ -237,10 +301,10 @@ teamForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  const name  = $("memberName").value.trim();
-  const role  = $("memberRole").value.trim();
-  const fb    = $("memberFb").value.trim();
-  const ig    = $("memberIg").value.trim();
+  const name       = $("memberName").value.trim();
+  const role       = $("memberRole").value.trim();
+  const fb         = $("memberFb").value.trim();
+  const ig         = $("memberIg").value.trim();
   const typedPhoto = $("memberPhoto").value.trim();
 
   if (!name || !role) {
@@ -248,25 +312,20 @@ teamForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  // Decide photo source: uploaded file > typed filename/URL
-  let photoUrl = typedPhoto;
+  // Priority: uploaded base64 > typed filename/URL
+  const photoUrl = selectedPhotoBase64 || typedPhoto;
+
+  if (!photoUrl) {
+    toast("Please upload a photo or enter a filename/URL.", true);
+    return;
+  }
+
   const submitBtn = teamForm.querySelector('button[type="submit"]');
-  const originalBtnHtml = submitBtn.innerHTML;
+  const original  = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
 
   try {
-    if (selectedPhotoFile) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
-      photoUrl = await uploadImageToStorage(selectedPhotoFile);
-    }
-
-    if (!photoUrl) {
-      toast("Please upload a photo or enter a filename/URL.", true);
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalBtnHtml;
-      return;
-    }
-
     await addDoc(collection(db, "team"), {
       name, role,
       photo: photoUrl,
@@ -280,10 +339,14 @@ teamForm.addEventListener("submit", async (e) => {
     resetPhotoUpload();
   } catch (err) {
     console.error(err);
-    toast("Failed to add member. Check Storage is enabled.", true);
+    if (err.code === "invalid-argument" || String(err).includes("longer than")) {
+      toast("Image too large for database. Try a smaller photo.", true);
+    } else {
+      toast("Failed to add member.", true);
+    }
   } finally {
     submitBtn.disabled = false;
-    submitBtn.innerHTML = originalBtnHtml;
+    submitBtn.innerHTML = original;
   }
 });
 
