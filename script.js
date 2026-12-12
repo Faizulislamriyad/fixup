@@ -1,9 +1,9 @@
 // =============================================================
-//  FIREBASE IMPORTS  (No Storage needed — base64 in Firestore)
+//  FIREBASE IMPORTS
 // =============================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, deleteDoc, doc,
+  getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
   serverTimestamp, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import {
@@ -50,13 +50,37 @@ const memberList    = $("memberList");
 const brandList     = $("brandList");
 const toastEl       = $("toast");
 
-// Upload elements
+// Tools menu
+const toolsToggle   = $("toolsToggle");
+const toolsDropdown = $("toolsDropdown");
+
+// Team upload
 const uploadArea        = $("uploadArea");
 const uploadPlaceholder = $("uploadPlaceholder");
 const uploadPreview     = $("uploadPreview");
 const previewImg        = $("previewImg");
 const uploadRemove      = $("uploadRemove");
 const photoFileInput    = $("memberPhotoFile");
+
+// Brand upload
+const brandUploadArea        = $("brandUploadArea");
+const brandUploadPlaceholder = $("brandUploadPlaceholder");
+const brandUploadPreview     = $("brandUploadPreview");
+const brandPreviewImg        = $("brandPreviewImg");
+const brandUploadRemove      = $("brandUploadRemove");
+const brandLogoFileInput     = $("brandLogoFile");
+
+// Edit state
+let currentMembers = [];
+let currentBrands  = [];
+
+let editingTeamId      = null;
+let editingTeamPhoto   = null;
+let selectedPhotoBase64 = null;
+
+let editingBrandId      = null;
+let editingBrandLogo    = null;
+let selectedBrandLogoBase64 = null;
 
 // =============================================================
 //  TOAST
@@ -68,6 +92,24 @@ function toast(msg, isError = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
 }
+
+// =============================================================
+//  TOOLS 3-DOT MENU
+// =============================================================
+toolsToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toolsDropdown.classList.toggle("hidden");
+  toolsToggle.classList.toggle("active", !toolsDropdown.classList.contains("hidden"));
+});
+
+document.addEventListener("click", (e) => {
+  if (!toolsDropdown.classList.contains("hidden")) {
+    if (!e.target.closest(".tools-menu")) {
+      toolsDropdown.classList.add("hidden");
+      toolsToggle.classList.remove("active");
+    }
+  }
+});
 
 // =============================================================
 //  MODAL
@@ -161,18 +203,11 @@ onAuthStateChanged(auth, (user) => {
 });
 
 // =============================================================
-//  🖼️ IMAGE COMPRESSION → BASE64  (Replaces Firebase Storage)
+//  IMAGE COMPRESSION
 // =============================================================
-/**
- * Reads a file, resizes + compresses it via canvas,
- * returns a base64 data URL that fits within Firestore limits.
- */
 function compressImageToBase64(file, maxSize = 700, quality = 0.75) {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) {
-      reject(new Error("Not an image"));
-      return;
-    }
+    if (!file.type.startsWith("image/")) { reject(new Error("Not an image")); return; }
 
     const reader = new FileReader();
     reader.onerror = reject;
@@ -181,8 +216,6 @@ function compressImageToBase64(file, maxSize = 700, quality = 0.75) {
       img.onerror = reject;
       img.onload = () => {
         let { width, height } = img;
-
-        // Resize preserving aspect ratio
         if (width > maxSize || height > maxSize) {
           if (width > height) {
             height = Math.round((height * maxSize) / width);
@@ -192,30 +225,18 @@ function compressImageToBase64(file, maxSize = 700, quality = 0.75) {
             height = maxSize;
           }
         }
-
         const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
-
-        // Start with chosen quality
         let dataUrl = canvas.toDataURL("image/jpeg", quality);
         let tries = 0;
-
-        // If base64 is > 700 KB, compress harder
         while (dataUrl.length > 700000 && tries < 5) {
           tries++;
           const lowerQ = Math.max(0.35, quality - tries * 0.1);
           dataUrl = canvas.toDataURL("image/jpeg", lowerQ);
         }
-
-        // Firestore hard limit is 1,048,576 chars — keep safe
-        if (dataUrl.length > 950000) {
-          reject(new Error("Image too large even after compression"));
-          return;
-        }
-
+        if (dataUrl.length > 950000) { reject(new Error("Image too large")); return; }
         resolve(dataUrl);
       };
       img.src = e.target.result;
@@ -225,32 +246,22 @@ function compressImageToBase64(file, maxSize = 700, quality = 0.75) {
 }
 
 // =============================================================
-//  PHOTO UPLOAD STATE
+//  TEAM PHOTO UPLOAD
 // =============================================================
-let selectedPhotoBase64 = null;
-
 photoFileInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    toast("Only image files allowed", true);
-    return;
-  }
-  if (file.size > 8 * 1024 * 1024) {
-    toast("Image must be under 8MB", true);
-    return;
-  }
+  if (!file.type.startsWith("image/")) { toast("Only images allowed", true); return; }
+  if (file.size > 8 * 1024 * 1024) { toast("Image under 8MB", true); return; }
 
   try {
-    const submitBtn = teamForm.querySelector('button[type="submit"]');
+    const submitBtn = $("teamSubmitBtn");
     const original = submitBtn.innerHTML;
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Compressing...';
 
     const base64 = await compressImageToBase64(file);
     selectedPhotoBase64 = base64;
-
     previewImg.src = base64;
     uploadPreview.classList.remove("hidden");
     uploadPlaceholder.classList.add("hidden");
@@ -262,7 +273,7 @@ photoFileInput.addEventListener("change", async (e) => {
     submitBtn.innerHTML = original;
   } catch (err) {
     console.error(err);
-    toast("Could not process image. Try a smaller one.", true);
+    toast("Could not process image", true);
     selectedPhotoBase64 = null;
   }
 });
@@ -282,7 +293,7 @@ uploadRemove.addEventListener("click", (e) => {
   uploadPlaceholder.classList.remove("hidden");
 });
 
-function resetPhotoUpload() {
+function resetTeamPhotoUpload() {
   selectedPhotoBase64 = null;
   photoFileInput.value = "";
   previewImg.src = "";
@@ -291,7 +302,63 @@ function resetPhotoUpload() {
 }
 
 // =============================================================
-//  ADD TEAM MEMBER
+//  BRAND LOGO UPLOAD
+// =============================================================
+brandLogoFileInput.addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) { toast("Only images allowed", true); return; }
+  if (file.size > 8 * 1024 * 1024) { toast("Image under 8MB", true); return; }
+
+  try {
+    const submitBtn = $("brandSubmitBtn");
+    const original = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Compressing...';
+
+    const base64 = await compressImageToBase64(file, 400, 0.8);
+    selectedBrandLogoBase64 = base64;
+    brandPreviewImg.src = base64;
+    brandUploadPreview.classList.remove("hidden");
+    brandUploadPlaceholder.classList.add("hidden");
+
+    const sizeKb = Math.round(base64.length / 1024);
+    toast(`Logo ready (${sizeKb} KB)`);
+
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = original;
+  } catch (err) {
+    console.error(err);
+    toast("Could not process logo", true);
+    selectedBrandLogoBase64 = null;
+  }
+});
+
+brandUploadArea.addEventListener("click", (e) => {
+  if (e.target.closest(".upload-remove")) return;
+  if (!brandUploadPreview.classList.contains("hidden")) return;
+  brandLogoFileInput.click();
+});
+
+brandUploadRemove.addEventListener("click", (e) => {
+  e.stopPropagation();
+  selectedBrandLogoBase64 = null;
+  brandLogoFileInput.value = "";
+  brandPreviewImg.src = "";
+  brandUploadPreview.classList.add("hidden");
+  brandUploadPlaceholder.classList.remove("hidden");
+});
+
+function resetBrandLogoUpload() {
+  selectedBrandLogoBase64 = null;
+  brandLogoFileInput.value = "";
+  brandPreviewImg.src = "";
+  brandUploadPreview.classList.add("hidden");
+  brandUploadPlaceholder.classList.remove("hidden");
+}
+
+// =============================================================
+//  ADD / UPDATE TEAM MEMBER
 // =============================================================
 teamForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -307,51 +374,85 @@ teamForm.addEventListener("submit", async (e) => {
   const ig         = $("memberIg").value.trim();
   const typedPhoto = $("memberPhoto").value.trim();
 
-  if (!name || !role) {
-    toast("Name and role are required.", true);
-    return;
-  }
+  if (!name || !role) { toast("Name and role are required.", true); return; }
 
-  // Priority: uploaded base64 > typed filename/URL
-  const photoUrl = selectedPhotoBase64 || typedPhoto;
+  // Priority: new upload > typed filename/URL > existing photo (when editing)
+  const photoUrl = selectedPhotoBase64 || typedPhoto || editingTeamPhoto;
 
-  if (!photoUrl) {
-    toast("Please upload a photo or enter a filename/URL.", true);
-    return;
-  }
+  if (!photoUrl) { toast("Please upload a photo or enter filename/URL.", true); return; }
 
-  const submitBtn = teamForm.querySelector('button[type="submit"]');
+  const submitBtn = $("teamSubmitBtn");
   const original  = submitBtn.innerHTML;
   submitBtn.disabled = true;
   submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
 
   try {
-    await addDoc(collection(db, "team"), {
-      name, role,
-      photo: photoUrl,
-      fb, ig,
-      order: Date.now(),
-      createdAt: serverTimestamp()
-    });
-
-    toast("Member added successfully!");
-    teamForm.reset();
-    resetPhotoUpload();
+    if (editingTeamId) {
+      await updateDoc(doc(db, "team", editingTeamId), {
+        name, role, photo: photoUrl, fb, ig
+      });
+      toast("Member updated successfully!");
+    } else {
+      await addDoc(collection(db, "team"), {
+        name, role, photo: photoUrl, fb, ig,
+        order: Date.now(),
+        createdAt: serverTimestamp()
+      });
+      toast("Member added successfully!");
+    }
+    resetTeamForm();
   } catch (err) {
     console.error(err);
-    if (err.code === "invalid-argument" || String(err).includes("longer than")) {
-      toast("Image too large for database. Try a smaller photo.", true);
-    } else {
-      toast("Failed to add member.", true);
-    }
+    toast("Failed to save member.", true);
   } finally {
     submitBtn.disabled = false;
     submitBtn.innerHTML = original;
   }
 });
 
+function resetTeamForm() {
+  teamForm.reset();
+  resetTeamPhotoUpload();
+  editingTeamId = null;
+  editingTeamPhoto = null;
+  $("teamSubmitBtn").innerHTML = '<i class="fa-solid fa-plus"></i> Add Member';
+  $("teamFormTitle").innerHTML = '<i class="fa-solid fa-user-plus"></i> Add Team Member';
+  $("cancelTeamEdit").classList.add("hidden");
+}
+
+$("cancelTeamEdit").addEventListener("click", resetTeamForm);
+
+function startEditTeam(id) {
+  const member = currentMembers.find(m => m.id === id);
+  if (!member) return;
+
+  editingTeamId = id;
+  editingTeamPhoto = member.photo || "";
+
+  $("memberName").value = member.name || "";
+  $("memberRole").value = member.role || "";
+  $("memberFb").value   = member.fb   || "";
+  $("memberIg").value   = member.ig   || "";
+  $("memberPhoto").value = "";
+  resetTeamPhotoUpload();
+
+  // Show existing photo in preview
+  if (member.photo) {
+    previewImg.src = member.photo;
+    uploadPreview.classList.remove("hidden");
+    uploadPlaceholder.classList.add("hidden");
+  }
+
+  $("teamSubmitBtn").innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Member';
+  $("teamFormTitle").innerHTML = '<i class="fa-solid fa-user-pen"></i> Edit Team Member';
+  $("cancelTeamEdit").classList.remove("hidden");
+
+  $("teamFormTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+  toast("Editing: " + member.name);
+}
+
 // =============================================================
-//  ADD BRAND
+//  ADD / UPDATE BRAND
 // =============================================================
 brandForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -360,31 +461,96 @@ brandForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  const name = $("brandName").value.trim();
-  const tag  = $("brandTag").value.trim();
-  const logo = $("brandLogo").value.trim();
+  const name    = $("brandName").value.trim();
+  const client  = $("brandClient").value.trim();
+  const videosRaw = $("brandVideos").value.trim();
+  const typedLogo = $("brandLogo").value.trim();
 
-  if (!name) return;
+  if (!name) { toast("Brand name is required.", true); return; }
+
+  const videos = videosRaw === "" ? 0 : parseInt(videosRaw, 10) || 0;
+  const logo   = selectedBrandLogoBase64 || typedLogo || editingBrandLogo || "";
+
+  const submitBtn = $("brandSubmitBtn");
+  const original  = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
 
   try {
-    await addDoc(collection(db, "brands"), {
-      name, tag, logo,
-      createdAt: serverTimestamp()
-    });
-    toast("Brand added successfully!");
-    brandForm.reset();
+    const data = {
+      name,
+      client,
+      videos,
+      logo,
+      // Keep legacy fields in sync so old code doesn't break
+      tag: client
+    };
+
+    if (editingBrandId) {
+      await updateDoc(doc(db, "brands", editingBrandId), data);
+      toast("Brand updated successfully!");
+    } else {
+      await addDoc(collection(db, "brands"), {
+        ...data,
+        createdAt: serverTimestamp()
+      });
+      toast("Brand added successfully!");
+    }
+    resetBrandForm();
   } catch (err) {
     console.error(err);
-    toast("Failed to add brand.", true);
+    toast("Failed to save brand.", true);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = original;
   }
 });
+
+function resetBrandForm() {
+  brandForm.reset();
+  resetBrandLogoUpload();
+  editingBrandId = null;
+  editingBrandLogo = null;
+  $("brandSubmitBtn").innerHTML = '<i class="fa-solid fa-plus"></i> Add Brand';
+  $("brandFormTitle").innerHTML = '<i class="fa-solid fa-plus"></i> Add New Brand';
+  $("cancelBrandEdit").classList.add("hidden");
+}
+
+$("cancelBrandEdit").addEventListener("click", resetBrandForm);
+
+function startEditBrand(id) {
+  const brand = currentBrands.find(b => b.id === id);
+  if (!brand) return;
+
+  editingBrandId = id;
+  editingBrandLogo = brand.logo || "";
+
+  $("brandName").value   = brand.name   || "";
+  $("brandClient").value = brand.client || brand.tag || "";
+  $("brandVideos").value = brand.videos ?? "";
+  $("brandLogo").value   = "";
+  resetBrandLogoUpload();
+
+  if (brand.logo) {
+    brandPreviewImg.src = brand.logo;
+    brandUploadPreview.classList.remove("hidden");
+    brandUploadPlaceholder.classList.add("hidden");
+  }
+
+  $("brandSubmitBtn").innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Brand';
+  $("brandFormTitle").innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Brand';
+  $("cancelBrandEdit").classList.remove("hidden");
+
+  $("brandFormTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+  toast("Editing: " + (brand.name || "brand"));
+}
 
 // =============================================================
 //  REALTIME TEAM
 // =============================================================
 function watchTeam() {
   onSnapshot(collection(db, "team"), (snap) => {
-    const members = snap.docs
+    currentMembers = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => {
         const ta = a.createdAt?.seconds ?? a.order ?? 0;
@@ -392,16 +558,16 @@ function watchTeam() {
         return ta - tb;
       });
 
-    if (members.length === 0) {
+    if (currentMembers.length === 0) {
       heroTeamCards.innerHTML = `<div class="loading" style="color:white;"><i class="fa-solid fa-users-slash"></i>No team members yet.</div>`;
       teamGrid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-users-slash"></i>No team members yet.</div>`;
       memberList.innerHTML = `<div class="empty-state"><i class="fa-solid fa-inbox"></i>No members yet.</div>`;
       return;
     }
 
-    heroTeamCards.innerHTML = members.map(renderHeroMember).join("");
-    teamGrid.innerHTML = members.map(renderTeamMember).join("");
-    memberList.innerHTML = members.map(m => `
+    heroTeamCards.innerHTML = currentMembers.map(renderHeroMember).join("");
+    teamGrid.innerHTML = currentMembers.map(renderTeamMember).join("");
+    memberList.innerHTML = currentMembers.map(m => `
       <div class="item-row">
         <div class="item-row-left">
           <img class="item-thumb" src="${escapeHtml(m.photo)}" alt=""
@@ -411,19 +577,23 @@ function watchTeam() {
             <p>${escapeHtml(m.role)}</p>
           </div>
         </div>
-        <button class="btn-delete" data-id="${m.id}" data-type="team">
-          <i class="fa-solid fa-trash"></i> Delete
-        </button>
+        <div class="item-actions">
+          <button class="btn-edit" data-id="${m.id}"><i class="fa-solid fa-pen"></i> Edit</button>
+          <button class="btn-delete" data-id="${m.id}"><i class="fa-solid fa-trash"></i> Delete</button>
+        </div>
       </div>
     `).join("");
 
+    memberList.querySelectorAll(".btn-edit").forEach(btn => {
+      btn.onclick = () => startEditTeam(btn.dataset.id);
+    });
     memberList.querySelectorAll(".btn-delete").forEach(btn => {
-      btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
+      btn.onclick = () => deleteItem("team", btn.dataset.id);
     });
   }, (err) => {
-    console.error("Team listener error:", err);
+    console.error("Team listener:", err);
     heroTeamCards.innerHTML = `<div class="loading" style="color:white;">Error loading team.</div>`;
-    teamGrid.innerHTML = `<div class="empty-state">Error loading team. Check Firestore rules.</div>`;
+    teamGrid.innerHTML = `<div class="empty-state">Error loading team.</div>`;
     memberList.innerHTML = `<div class="empty-state">Error loading team.</div>`;
   });
 }
@@ -433,36 +603,44 @@ function watchTeam() {
 // =============================================================
 function watchBrands() {
   onSnapshot(collection(db, "brands"), (snap) => {
-    const brands = snap.docs
+    currentBrands = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
 
-    if (brands.length === 0) {
+    if (currentBrands.length === 0) {
       brandsGrid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-building"></i>No brands yet.</div>`;
       brandCount.textContent = "0";
       brandList.innerHTML = `<div class="empty-state"><i class="fa-solid fa-inbox"></i>No brands yet.</div>`;
       return;
     }
 
-    brandCount.textContent = brands.length;
-    brandsGrid.innerHTML = brands.map(renderBrandCard).join("");
-    brandList.innerHTML = brands.map(b => `
+    brandCount.textContent = currentBrands.length;
+    brandsGrid.innerHTML = currentBrands.map(renderBrandCard).join("");
+    brandList.innerHTML = currentBrands.map(b => `
       <div class="item-row">
-        <div class="item-info">
-          <h4>${escapeHtml(b.name || "")}</h4>
-          <p>${escapeHtml(b.tag || "—")}</p>
+        <div class="item-row-left">
+          ${b.logo ? `<img class="item-thumb" src="${escapeHtml(b.logo)}" alt=""
+              onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2242%22 height=%2242%22><rect width=%2242%22 height=%2242%22 fill=%22%23e2e8f0%22/></svg>'">` : ""}
+          <div class="item-info">
+            <h4>${escapeHtml(b.name || "")}</h4>
+            <p>${escapeHtml(b.client || b.tag || "—")} • ${b.videos || 0} videos</p>
+          </div>
         </div>
-        <button class="btn-delete" data-id="${b.id}" data-type="brands">
-          <i class="fa-solid fa-trash"></i> Delete
-        </button>
+        <div class="item-actions">
+          <button class="btn-edit" data-id="${b.id}"><i class="fa-solid fa-pen"></i> Edit</button>
+          <button class="btn-delete" data-id="${b.id}"><i class="fa-solid fa-trash"></i> Delete</button>
+        </div>
       </div>
     `).join("");
 
+    brandList.querySelectorAll(".btn-edit").forEach(btn => {
+      btn.onclick = () => startEditBrand(btn.dataset.id);
+    });
     brandList.querySelectorAll(".btn-delete").forEach(btn => {
-      btn.onclick = () => deleteItem(btn.dataset.type, btn.dataset.id);
+      btn.onclick = () => deleteItem("brands", btn.dataset.id);
     });
   }, (err) => {
-    console.error("Brands listener error:", err);
+    console.error("Brands listener:", err);
     brandsGrid.innerHTML = `<div class="empty-state">Could not load brands.</div>`;
     brandList.innerHTML = `<div class="empty-state">Error loading brands.</div>`;
   });
@@ -476,9 +654,7 @@ function renderHeroMember(m) {
     <div class="hero-member-socials">
       ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook-f"></i></a>` : ""}
       ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>` : ""}
-    </div>
-  `;
-
+    </div>`;
   return `
     <div class="hero-member-card">
       <img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}"
@@ -488,8 +664,7 @@ function renderHeroMember(m) {
         <p>${escapeHtml(m.role)}</p>
         ${socials}
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
 function renderTeamMember(m) {
@@ -497,9 +672,7 @@ function renderTeamMember(m) {
     <div class="team-socials">
       ${m.fb ? `<a href="${escapeHtml(m.fb)}" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook-f"></i></a>` : ""}
       ${m.ig ? `<a href="${escapeHtml(m.ig)}" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>` : ""}
-    </div>
-  `;
-
+    </div>`;
   return `
     <div class="team-card">
       <div class="team-avatar">
@@ -509,8 +682,7 @@ function renderTeamMember(m) {
       <h3>${escapeHtml(m.name)}</h3>
       <p class="team-role">${escapeHtml(m.role)}</p>
       ${socials}
-    </div>
-  `;
+    </div>`;
 }
 
 function renderBrandCard(b) {
@@ -521,13 +693,16 @@ function renderBrandCard(b) {
        <div class="brand-logo-placeholder" style="display:none;">${initials}</div>`
     : `<div class="brand-logo-placeholder">${initials}</div>`;
 
+  const clientName = b.client || b.tag || "";
+  const videos     = b.videos || 0;
+
   return `
     <div class="brand-card">
       ${logoHtml}
       <h4>${escapeHtml(b.name || "")}</h4>
-      ${b.tag ? `<p>${escapeHtml(b.tag)}</p>` : ""}
-    </div>
-  `;
+      ${clientName ? `<p class="brand-client"><i class="fa-solid fa-user-tie"></i> ${escapeHtml(clientName)}</p>` : ""}
+      ${videos > 0 ? `<span class="brand-videos"><i class="fa-solid fa-video"></i> ${videos} Videos</span>` : ""}
+    </div>`;
 }
 
 // =============================================================
